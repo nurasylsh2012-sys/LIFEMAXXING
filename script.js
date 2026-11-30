@@ -1,4 +1,3 @@
-
 const STORAGE_KEY = "lifemaxxing_os_v2";
 
 const todayKey = () => {
@@ -25,6 +24,7 @@ const defaultData = {
     {id:3,title:"Improve chess rating",progress:20}
   ],
   events: [],
+  sleepEntries: [],
   theme:"light"
 };
 
@@ -39,6 +39,7 @@ function loadData(){
       result.habits = Array.isArray(saved.habits) ? saved.habits : structuredClone(defaultData.habits);
       result.goals = Array.isArray(saved.goals) ? saved.goals : structuredClone(defaultData.goals);
       result.events = Array.isArray(saved.events) ? saved.events : [];
+      result.sleepEntries = Array.isArray(saved.sleepEntries) ? saved.sleepEntries : [];
 
       result.habits = result.habits.map(h=>({
         ...h,
@@ -141,10 +142,159 @@ function renderIcons(){
   if(window.lucide)lucide.createIcons();
 }
 
+
+// SLEEP MODE
+
+function formatSleepDuration(minutes){
+  const hours = Math.floor(minutes/60);
+  const mins = minutes%60;
+  return `${hours}h ${String(mins).padStart(2,"0")}m`;
+}
+
+function getSleepMinutes(bedtime,wakeTime){
+  const [bh,bm] = bedtime.split(":").map(Number);
+  const [wh,wm] = wakeTime.split(":").map(Number);
+  let start = bh*60+bm;
+  let end = wh*60+wm;
+  if(end<=start)end+=1440;
+  return end-start;
+}
+
+function sleepPage(){
+  const entries = [...(data.sleepEntries||[])].sort((a,b)=>b.date.localeCompare(a.date));
+  const latest = entries[0];
+  const lastSevenDates = [];
+
+  for(let i=6;i>=0;i--){
+    const d = new Date();
+    d.setDate(d.getDate()-i);
+    lastSevenDates.push(dateString(d));
+  }
+
+  const recent = lastSevenDates.map(date=>entries.find(e=>e.date===date)).filter(Boolean);
+  const avg = recent.length ? Math.round(recent.reduce((sum,e)=>sum+e.minutes,0)/recent.length) : 0;
+
+  const chart = lastSevenDates.map(date=>{
+    const d = new Date(date+"T12:00:00");
+    const entry = entries.find(e=>e.date===date);
+    const minutes = entry ? entry.minutes : 0;
+    const height = Math.min(100,minutes/600*100);
+
+    return `<div class="sleep-chart-day">
+      <div class="sleep-chart-bar-wrap"><div class="sleep-chart-bar" style="height:${height}%"></div></div>
+      <strong>${entry ? formatSleepDuration(minutes) : "—"}</strong>
+      <small>${d.toLocaleDateString("en-US",{weekday:"short"})}</small>
+    </div>`;
+  }).join("");
+
+  return `
+  <div class="page-heading">
+    <div><h1>Sleep Mode</h1><p>Track your sleep duration and understand your weekly routine.</p></div>
+  </div>
+
+  <div class="sleep-hero">
+    <div class="card sleep-main-card">
+      <div class="card-title">LATEST SLEEP SESSION</div>
+      <div class="sleep-duration">${latest ? formatSleepDuration(latest.minutes) : "—"}</div>
+      <div class="card-subtitle">${latest ? `Wake-up date: ${new Date(latest.date+"T12:00:00").toLocaleDateString("en-US",{month:"long",day:"numeric",year:"numeric"})}` : "Add your first sleep record to get started."}</div>
+      <div class="progress-track"><div class="progress-fill" style="width:${latest ? Math.min(100,latest.minutes/600*100) : 0}%"></div></div>
+      <div class="progress-footer"><span>Sleep duration</span><span>${latest ? `${Math.round(latest.minutes/60*10)/10} hours` : "No data yet"}</span></div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Log your sleep</div>
+      <div class="card-subtitle">Enter the time you went to bed and woke up.</div>
+      <form class="sleep-form" onsubmit="addSleepEntry(event)">
+        <div class="habit-field">
+          <label for="sleepDate">Wake-up date</label>
+          <input class="form-input" id="sleepDate" type="date" value="${todayKey()}" required>
+        </div>
+        <div class="habit-field">
+          <label for="sleepBedtime">Bedtime</label>
+          <input class="form-input" id="sleepBedtime" type="time" value="23:00" required>
+        </div>
+        <div class="habit-field">
+          <label for="sleepWakeTime">Wake-up time</label>
+          <input class="form-input" id="sleepWakeTime" type="time" value="07:00" required>
+        </div>
+        <button class="primary-btn" type="submit"><i data-lucide="plus"></i>Save sleep</button>
+      </form>
+    </div>
+  </div>
+
+  <div class="sleep-stat-grid">
+    <div class="card sleep-stat"><div class="stat-label">7-day average</div><div class="stat-value">${recent.length ? formatSleepDuration(avg) : "—"}</div><div class="stat-note">${recent.length} recorded night${recent.length===1?"":"s"}</div></div>
+    <div class="card sleep-stat"><div class="stat-label">Records this week</div><div class="stat-value">${recent.length}/7</div><div class="stat-note">Sleep sessions logged</div></div>
+    <div class="card sleep-stat"><div class="stat-label">Latest bedtime</div><div class="stat-value">${latest ? escapeHTML(latest.bedtime) : "—"}</div><div class="stat-note">${latest ? `Wake-up ${escapeHTML(latest.wakeTime)}` : "No record yet"}</div></div>
+  </div>
+
+  <div class="card" style="margin-bottom:18px">
+    <div class="card-title">Last 7 days</div>
+    <div class="card-subtitle">Recorded sleep duration by wake-up date</div>
+    ${recent.length ? `<div class="sleep-chart">${chart}</div>` : `<div class="sleep-empty">Your weekly chart will appear after you save sleep records.</div>`}
+    <p class="sleep-note">For teenagers, the general recommendation is 8–10 hours of sleep per 24 hours. This tracker records duration only; it does not measure sleep quality or diagnose sleep problems.</p>
+  </div>
+
+  <div class="card">
+    <div class="card-title">Sleep history</div>
+    <div class="card-subtitle">Your saved sleep sessions</div>
+    <div class="sleep-history">
+      ${entries.length ? entries.map(e=>`
+        <div class="sleep-record">
+          <div class="sleep-record-icon"><i data-lucide="moon-star"></i></div>
+          <div class="sleep-record-main">
+            <strong>${new Date(e.date+"T12:00:00").toLocaleDateString("en-US",{weekday:"short",month:"short",day:"numeric",year:"numeric"})}</strong>
+            <small>${escapeHTML(e.bedtime)} → ${escapeHTML(e.wakeTime)}</small>
+          </div>
+          <div class="sleep-record-duration">${formatSleepDuration(e.minutes)}</div>
+          <button class="delete-btn" title="Delete record" onclick="deleteSleepEntry('${e.id}')"><i data-lucide="trash-2"></i></button>
+        </div>`).join("") : `<div class="sleep-empty">No sleep records yet. Add your first one above.</div>`}
+    </div>
+  </div>`;
+}
+
+function addSleepEntry(event){
+  event.preventDefault();
+
+  const date = document.getElementById("sleepDate").value;
+  const bedtime = document.getElementById("sleepBedtime").value;
+  const wakeTime = document.getElementById("sleepWakeTime").value;
+
+  if(!date || !bedtime || !wakeTime)return;
+
+  const minutes = getSleepMinutes(bedtime,wakeTime);
+
+  if(minutes<=0 || minutes>18*60){
+    showToast("Please check the times. Sleep duration must be under 18 hours.");
+    return;
+  }
+
+  const existing = (data.sleepEntries||[]).findIndex(e=>e.date===date);
+  const entry = {id:Date.now(),date,bedtime,wakeTime,minutes};
+
+  if(existing>=0)data.sleepEntries[existing]=entry;
+  else data.sleepEntries.push(entry);
+
+  saveData();
+  navigate("sleep");
+  showToast("Sleep record saved!");
+}
+
+function deleteSleepEntry(id){
+  if(!confirm("Delete this sleep record?"))return;
+
+  data.sleepEntries = (data.sleepEntries||[]).filter(e=>String(e.id)!==String(id));
+  saveData();
+  navigate("sleep");
+  showToast("Sleep record deleted.");
+}
+
+
 // LIFE AREAS
 
 const areas = [
   {name:"Body",page:"body",icon:"activity",progress:60},
+  {name:"Sleep",page:"sleep",icon:"moon-star",progress:70},
   {name:"Mind",page:"mind",icon:"brain",progress:75},
   {name:"Projects",page:"projects",icon:"code-2",progress:45},
   {name:"Social",page:"social",icon:"users",progress:80},
@@ -153,6 +303,7 @@ const areas = [
   {name:"Future",page:"goals",icon:"rocket",progress:55},
   {name:"Learning",page:"mind",icon:"book-open",progress:85}
 ];
+
 
 // DASHBOARD
 
@@ -286,6 +437,7 @@ function dashboardPage(){
   </div>`;
 }
 
+
 // DAILY PLANNER
 
 function plannerPage(){
@@ -331,6 +483,7 @@ function plannerPage(){
     </div>
   </div>`;
 }
+
 
 // HABITS
 
@@ -443,6 +596,7 @@ function habitsPage(){
   </div>`;
 }
 
+
 // GOALS
 
 function goalsPage(){
@@ -493,6 +647,7 @@ function goalsPage(){
     </div>
   </div>`;
 }
+
 
 // SCHEDULE
 
@@ -666,6 +821,7 @@ function schedulePage(){
   </div>`;
 }
 
+
 // EVENT MODAL
 
 function openEventModal(id=null){
@@ -748,16 +904,18 @@ document.getElementById("eventForm").addEventListener("submit",e=>{
     data.events.push(event);
   }
 
+  const wasEditing = editingEventId !== null;
   selectedScheduleDate = date;
   saveData();
   closeEventModal();
   navigate("schedule");
-  showToast(editingEventId ? "Event updated!" : "Event added!");
+  showToast(wasEditing ? "Event updated!" : "Event added!");
 });
 
 document.getElementById("eventModal").addEventListener("click",e=>{
   if(e.target.id==="eventModal")closeEventModal();
 });
+
 
 // LIFE AREAS
 
@@ -820,6 +978,7 @@ function areaPage(page){
   </div>`;
 }
 
+
 // NAVIGATION
 
 const pageNames = {
@@ -829,6 +988,7 @@ const pageNames = {
   habits:"Habits",
   goals:"Goals",
   body:"Body & Health",
+  sleep:"Sleep Mode",
   mind:"Mind & Learning",
   projects:"Projects",
   social:"Social Life",
@@ -852,7 +1012,8 @@ function navigate(page){
     planner:plannerPage,
     schedule:schedulePage,
     habits:habitsPage,
-    goals:goalsPage
+    goals:goalsPage,
+    sleep:sleepPage
   };
 
   document.getElementById("content").innerHTML =
@@ -863,6 +1024,7 @@ function navigate(page){
   renderIcons();
   window.scrollTo({top:0,behavior:"smooth"});
 }
+
 
 // TASK FUNCTIONS
 
@@ -901,6 +1063,7 @@ function deleteTask(id){
   navigate(currentPage);
   showToast("Task deleted.");
 }
+
 
 // HABIT FUNCTIONS
 
@@ -952,6 +1115,7 @@ function deleteHabit(id){
   showToast("Habit deleted.");
 }
 
+
 // GOAL FUNCTIONS
 
 function addGoal(e){
@@ -987,6 +1151,7 @@ function changeGoalProgress(id,amount){
   navigate("goals");
 }
 
+
 // THEME
 
 function toggleTheme(){
@@ -1009,6 +1174,7 @@ function applyTheme(){
 
   renderIcons();
 }
+
 
 // EXPORT AND RESET
 
@@ -1038,6 +1204,7 @@ function resetData(){
   navigate("dashboard");
   showToast("Workspace reset.");
 }
+
 
 // INITIALIZATION
 
