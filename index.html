@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -32,6 +31,7 @@
     <div class="nav-label">LIFE AREAS</div>
     <nav class="side-nav">
       <button class="nav-item" data-page="body"><i data-lucide="activity"></i>Body & Health</button>
+      <button class="nav-item" data-page="sleep"><i data-lucide="moon-star"></i>Sleep Mode</button>
       <button class="nav-item" data-page="mind"><i data-lucide="brain"></i>Mind & Learning</button>
       <button class="nav-item" data-page="projects"><i data-lucide="code-2"></i>Projects</button>
       <button class="nav-item" data-page="social"><i data-lucide="users"></i>Social Life</button>
@@ -46,10 +46,7 @@
     <div class="sidebar-bottom">
       <div class="profile">
         <div class="avatar">N</div>
-        <div class="profile-info">
-          <strong>My Life OS</strong>
-          <span>Personal workspace</span>
-        </div>
+        <div class="profile-info"><strong>My Life OS</strong><span>Personal workspace</span></div>
       </div>
     </div>
   </aside>
@@ -83,33 +80,15 @@
       <button class="icon-button" type="button" onclick="closeEventModal()"><i data-lucide="x"></i></button>
     </div>
     <form id="eventForm">
-      <div class="field">
-        <label for="eventTitle">EVENT NAME</label>
-        <input id="eventTitle" maxlength="80" placeholder="e.g. SAT Math" required>
-      </div>
-      <div class="field">
-        <label for="eventDate">DATE</label>
-        <input id="eventDate" type="date" required>
-      </div>
+      <div class="field"><label for="eventTitle">EVENT NAME</label><input id="eventTitle" maxlength="80" placeholder="e.g. SAT Math" required></div>
+      <div class="field"><label for="eventDate">DATE</label><input id="eventDate" type="date" required></div>
       <div class="field-grid">
-        <div class="field">
-          <label for="eventStart">START TIME</label>
-          <input id="eventStart" type="time" required>
-        </div>
-        <div class="field">
-          <label for="eventEnd">END TIME</label>
-          <input id="eventEnd" type="time" required>
-        </div>
+        <div class="field"><label for="eventStart">START TIME</label><input id="eventStart" type="time" required></div>
+        <div class="field"><label for="eventEnd">END TIME</label><input id="eventEnd" type="time" required></div>
       </div>
       <div class="field">
         <label for="eventCategory">CATEGORY</label>
-        <select id="eventCategory">
-          <option>Study</option>
-          <option>Gym</option>
-          <option>Work</option>
-          <option>Personal</option>
-          <option>Rest</option>
-        </select>
+        <select id="eventCategory"><option>Study</option><option>Gym</option><option>Work</option><option>Personal</option><option>Rest</option></select>
       </div>
       <div class="modal-actions">
         <button type="button" class="secondary-btn" onclick="closeEventModal()">Cancel</button>
@@ -120,6 +99,6 @@
 </div>
 
 <div class="toast" id="toast"></div>
-<script src="script.js"></script>
+<script src="script.js" defer></script>
 </body>
 </html>
